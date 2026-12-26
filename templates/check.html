@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}Eligibility Check | ClaimRight{% endblock %}{% block body %}
+<section class="page-hero"><div class="page-wrap"><span class="eyebrow">PERSONALISED DISCOVERY</span><h1>Let's find schemes for you.</h1><p>Answer a few simple questions to explore schemes that may match your situation.</p></div></section>
+<main class="page-wrap content-main">
+ <div class="eligibility-layout">
+  <form id="me" class="card eligibility-form" novalidate>
+   <div class="form-heading"><div><span class="eyebrow dark-eyebrow">ELIGIBILITY CHECKER</span><h2>Your details</h2></div><span class="step-counter">STEP <b id="step-label">01</b> / 03</span></div>
+   <progress id="progress" max="3" value="1" aria-label="Eligibility form progress"></progress>
+   <fieldset class="step"><legend><span>01</span> Personal information</legend><p class="form-hint">Start with a few details. Fields marked * are required.</p>
+    <label>Age *<input name="age" type="number" min="0" max="120" inputmode="numeric" placeholder="Enter your age" required></label>
+    <label>Occupation<select name="job"><option value="">Select occupation</option><option value="student">Student</option><option value="farmer">Farmer</option><option value="other">Other</option></select></label>
+    <label>Gender<select name="gender"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>
+   </fieldset>
+   <fieldset class="step" hidden><legend><span>02</span> A little more about you</legend><p class="form-hint">These answers help narrow down the scheme list. Choose “Not sure” if needed.</p>
+    {% for key, q in [('low','Is your family in a low-income category or do you have a ration card?'),('taxpayer','Do you pay income tax?'),('girl','Is there a girl under 10 at home?'),('gas','Does your home have a cooking gas connection?')] %}
+    <label data-key="{{ key }}">{{ q }}<select name="{{ key }}"><option value="">Not sure</option><option value="true">Yes</option><option value="false">No</option></select></label>{% endfor %}
+   </fieldset>
+   <fieldset class="step" hidden><legend><span>03</span> Review your answers</legend><p class="form-hint">Check your details before finding possible matches.</p><ul id="review" class="review-list"></ul></fieldset>
+   <p id="error" class="error" role="alert" aria-live="polite"></p>
+   <div class="form-actions"><button type="button" class="btn btn-secondary" id="back" hidden>← Back</button><button class="btn" id="next">Continue <span>→</span></button></div>
+   <p class="privacy-hint">Your answers are used to identify possible matches in this session.</p>
+  </form>
+  <aside id="voice" class="voice-card">
+   <span class="eyebrow">SPEAK IN YOUR LANGUAGE</span><div class="voice-orb">♫</div><h2>Prefer to talk?</h2><p>Answer the questions naturally in Tamil or English. ClaimRight's voice assistant can help gather the details.</p>
+   <div class="voice-language"><span>தமிழ்</span><span>ENGLISH</span></div>
+   <button type="button" class="btn voice-button" id="mic">● Start speaking</button><p id="msg" class="voice-status" role="status">Your browser will ask for microphone permission.</p>
+   <div id="log" aria-live="polite"></div><audio id="player" controls hidden></audio>
+   <form id="typed" class="voice-input"><input id="text" aria-label="Type your answer" placeholder="Or type your answer…"><button aria-label="Send answer">↑</button></form>
+   <div class="voice-tools"><button type="button" id="edit" hidden>Edit last answer</button><button type="button" id="again">Start over</button></div>
+  </aside>
+ </div>
+ <section id="results" class="results-section" aria-live="polite"></section>
+</main>{% endblock %}

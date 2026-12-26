@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block title %}ClaimRight | Government Schemes Made Simple{% endblock %}{% block body %}
+<section class="hero">
+ <div class="hero-inner">
+  <div class="hero-copy"><span class="eyebrow"><i></i> YOUR GUIDE TO GOVERNMENT BENEFITS</span>
+   <h1>Government Schemes<br><em>Made Simple.</em></h1>
+   <p>Discover government benefits designed for you. Check your eligibility and find the right schemes in just a few steps.</p>
+   <div class="hero-actions"><a class="btn" href="/schemes">Browse Schemes <span>→</span></a><a class="btn btn-outline-light" href="/eligibility#voice">◉ Talk in Tamil</a></div>
+  </div>
+  <div class="hero-panel"><div class="panel-top"><span class="panel-dot"></span><span>CLAIMRIGHT / DISCOVER</span><b>01</b></div>
+   <div class="panel-icon">⌕</div><h2>Find support<br>that fits your life.</h2><p>Start with what you need. We'll help you explore the possibilities.</p>
+   <form action="/schemes" class="hero-search"><input name="q" aria-label="Find a service" placeholder="What are you looking for?"><button aria-label="Search schemes">→</button></form>
+   <small>Simple search · Clear information · Official links</small>
+  </div>
+ </div>
+ <div class="hero-foot"><span>INFORMATION FOR EVERYONE</span><span>தமிழ் + ENGLISH</span><span>BUILT FOR ACCESSIBILITY ↘</span></div>
+</section>
+<main class="page-wrap">
+ <section class="section-block"><div class="section-heading"><div><span class="eyebrow dark-eyebrow">EXPLORE BY NEED</span><h2>Popular services</h2></div><a class="text-link" href="/schemes">View all schemes <b>→</b></a></div>
+  <div class="grid service-grid">{% for icon, en, ta, text, ids in categories %}<a class="card service-card" href="/schemes?q={{ en|urlencode }}"><span class="service-icon">{{ icon }}</span><span class="service-arrow">↗</span><h3 data-ta="{{ ta }}">{{ en }}</h3><p>{{ text }}</p></a>{% endfor %}</div>
+ </section>
+ <section class="how-section"><div class="section-heading"><div><span class="eyebrow dark-eyebrow">A CLEARER WAY FORWARD</span><h2>How ClaimRight works</h2></div><p>From your first question to the official application page.</p></div>
+  <div class="grid steps-grid">{% for t, d in [('Tell us about yourself','Share a few details that help us understand your needs.'),('Discover matching schemes','Explore schemes that may fit your information.'),('Understand eligibility','See why a scheme may match and what to check.'),('Apply with confidence','Continue to the official government website.') ] %}<article class="step-card"><span class="step-number">0{{ loop.index }}</span><h3>{{ t }}</h3><p>{{ d }}</p></article>{% endfor %}</div>
+ </section>
+ <section class="cta-band"><div><span class="eyebrow">READY WHEN YOU ARE</span><h2>Find the support<br>you may be eligible for.</h2></div><a class="btn" href="/eligibility">Check my eligibility <span>→</span></a></section>
+ <section class="trust-note"><span class="trust-symbol">✓</span><div><h3>Clear information. Your decision.</h3><p>ClaimRight is a discovery guide. We explain possible matches and connect you to official sources. Final eligibility is always confirmed by the relevant government authority.</p></div><a href="/transparency">How it works →</a></section>
+</main>
+{% endblock %}

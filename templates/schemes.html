@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Explore Schemes | ClaimRight{% endblock %}{% block body %}
+<section class="page-hero"><div class="page-wrap"><span class="eyebrow">THE SCHEME DIRECTORY</span><h1>Explore government schemes</h1><p>Browse available information and find a starting point that fits your needs.</p></div></section>
+<main class="page-wrap content-main">
+ <div class="directory-toolbar"><div><span class="eyebrow dark-eyebrow">DISCOVER YOUR OPTIONS</span><h2>All listed schemes</h2></div><label class="directory-search"><span>⌕</span><input id="search" type="search" aria-label="Search schemes" placeholder="Search name, need or category"></label></div>
+ <p id="none" class="empty-state" hidden>No matching scheme found. Try another search term.</p>
+ <div class="grid directory-grid">{% for s in schemes %}<article class="card scheme-card item" data-find="{{ (s.name ~ ' ' ~ s.about ~ ' ' ~ s.tags ~ ' ' ~ category(s.id))|lower }}">
+  <div class="scheme-card-top"><span class="tag">{{ category(s.id) }}</span><span class="scheme-index">{{ '%02d'|format(loop.index) }}</span></div><h3>{{ s.name }}</h3><small>{{ department[s.id] }}</small><p>{{ s.about }}</p><a class="text-link" href="/scheme/{{ s.id }}">Explore scheme <b>→</b></a>
+ </article>{% endfor %}</div>
+ <div class="disclaimer-strip">Scheme information is a simplified guide. Please confirm current rules, benefits and application dates on the official website.</div>
+</main>{% endblock %}

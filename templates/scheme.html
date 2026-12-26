@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}{{ s.name }} | ClaimRight{% endblock %}{% block body %}
+<section class="page-hero"><div class="page-wrap"><a class="back-link" href="/schemes">← Back to schemes</a><span class="eyebrow">SCHEME INFORMATION</span><h1>{{ s.name }}</h1><p>{{ department[s.id] }}</p></div></section>
+<main class="page-wrap content-main detail-layout">
+ <div class="detail-main">
+  <section class="card detail-card"><span class="tag">{{ category(s.id) }}</span><h2>Overview and benefits</h2><p>{{ s.about }}</p><div id="ta" class="translation" lang="ta" aria-live="polite"></div><div class="button-row"><button type="button" class="btn btn-secondary" data-tamil="{{ s.id }}">Translate to Tamil</button><button type="button" class="btn btn-secondary" data-tamil="{{ s.id }}" data-speak="1">🔊 Listen in Tamil</button></div></section>
+  <section class="card detail-card"><h2>Who may be eligible?</h2><p>{{ s.why }}</p><p class="muted-note">This is a simplified guide, not a final eligibility decision. Other official conditions may apply.</p></section>
+  <section class="card detail-card"><h2>Required documents</h2><ul class="document-list">{% for d in s.docs.split(', ') %}<li>{{ d }}</li>{% endfor %}</ul></section>
+  <section class="card detail-card"><h2>How to apply</h2><ol class="procedure-list"><li>Review the latest eligibility rules on the official website.</li><li>Keep the required documents ready.</li><li>Follow the application instructions provided by the department.</li></ol></section>
+ </div>
+ <aside class="detail-aside card"><span class="eyebrow dark-eyebrow">NEXT STEP</span><h3>Continue with the official source</h3><p>For the latest application process, deadlines and final eligibility, visit the government scheme website.</p><a class="btn" href="{{ s.link }}" target="_blank" rel="noopener">Official Website ↗</a><a class="text-link" href="/eligibility">Check your eligibility →</a><hr><small>ClaimRight is an independent information guide.</small></aside>
+</main>{% endblock %}

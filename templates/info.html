@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}{{ 'About' if name == 'about' else 'Transparency' }} | ClaimRight{% endblock %}{% block body %}
+<section class="page-hero"><div class="page-wrap"><span class="eyebrow">{{ 'OUR PURPOSE' if name == 'about' else 'OPEN AND ACCOUNTABLE' }}</span><h1>{{ 'About ClaimRight' if name == 'about' else 'Transparency matters.' }}</h1><p>{{ 'Making government scheme information easier to discover and understand.' if name == 'about' else 'Understand how ClaimRight handles information and presents possible scheme matches.' }}</p></div></section>
+<main class="page-wrap content-main narrow-content">
+{% if name == 'about' %}
+ <section class="card info-card"><span class="eyebrow dark-eyebrow">WHY WE EXIST</span><h2>Information should be easier to access.</h2><p>Many people miss government benefits because scheme information can be difficult to find or understand. ClaimRight helps people discover schemes, understand simplified eligibility information and reach official application sources.</p><p>You can browse, type or speak in Tamil to explore the information available in this project.</p></section>
+ <section class="card info-card"><h2>Designed around clarity</h2><p>ClaimRight is a hackathon project focused on making scheme discovery more approachable through simple language, guided questions and links to official sources.</p></section>
+{% else %}
+ <section class="card info-card"><h2>How recommendations work</h2><p>Fixed eligibility rules in the project determine possible matches. Sarvam AI helps turn speech into text and extract facts stated by the user. AI does not make the final eligibility decision.</p></section>
+ <section class="card info-card"><h2>What information is used?</h2><p>The current checker uses age, occupation, gender and selected yes/no answers. Voice and typed conversation answers are sent to Sarvam AI for processing. Results are stored in the browser session for the current experience.</p><p>The current version does not include a user database or account system.</p></section>
+ <section class="card info-card"><h2>Limitations and verification</h2><p>Only {{ schemes|length }} schemes with simplified rules are currently listed. Government schemes may have additional conditions, changing benefits or application windows. Always confirm details with the official department or portal.</p></section>
+{% endif %}
+</main>{% endblock %}
