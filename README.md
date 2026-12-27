@@ -1,26 +1,52 @@
-# ClaimRight
-See government schemes, check which you may qualify for, and hear them in Tamil. Talk to it in Tamil: it asks only what it needs, and fixed rules decide the matches.
+# ClaimRight 🪔
+### Your benefit, in your language.
 
-## Sarvam products
-Sarvam Translate, Bulbul (text to speech), Saaras (speech to text), Sarvam 105B (reads facts from speech)
+Many families miss government schemes, not because they don't qualify, but because nobody told them in words they understand. ClaimRight helps people in Tamil Nadu discover schemes by speaking, typing or uploading a document.
 
-## Run
-1. Copy `.env.example` to `.env` and add your key
-2. `python -m pip install -r requirements.txt`
-3. `python app.py`, then open http://127.0.0.1:5000
+> Built for the Sarvam Year-End Hackathon 2026 (Open Initiative)
 
-Scheme data is a starter guide. Verify rules on the official sites.
+## A story
+A Class 11 student wants to know what help is available. She asks in Tamil, answers a few short questions, sees possible matches with the reasons and documents needed, and visits the listed website to confirm.
 
+## What you can do
+- **Browse 78 schemes** from the central and Tamil Nadu governments
+- **Check eligibility** by form, voice or text
+- **Ask ClaimRight AI** questions about the listed schemes
+- **Understand a document:** upload a scheme PDF or image and get a plain explanation
+- **Read and listen in Tamil**
 
-## UI refresh (December 2026)
-The existing Flask application has been visually refreshed using the Deep Graphite
-(#17232C), Cloud White (#F7F9FA), and Sunshine Yellow (#FFD928) design system.
-Existing Flask routes, scheme data/rules, and Sarvam AI request handlers have
-been retained. The refresh updates the shared navigation/footer and the existing
-home, scheme directory, eligibility, scheme detail, About, and Transparency
-templates, along with responsive CSS and the eligibility UI labels.
+## Powered by Sarvam AI
+| Product | Role in ClaimRight |
+|---|---|
+| Saaras | Turns speech into text |
+| Sarvam 105B | Understands answers, answers questions, explains documents |
+| Bulbul | Speaks in Tamil |
+| Sarvam Translate | Translates pages into Tamil |
+| Document AI | Reads uploaded documents |
 
-The current codebase does not include authentication, registration, a user
-dashboard, a persistent user database, government directory filters, or a
-statistics data source. These have not been represented as working features
-or fabricated as part of the visual refresh.
+## Honest by design
+**The eligibility checker uses fixed rules, not AI guesses.** Sarvam AI understands the person; the rules decide the possible matches. AI answers and explanations can be wrong, so always confirm with the official authority.
+
+## How it works
+```
+Voice → Saaras → Sarvam 105B → fixed rules → matches → Bulbul
+Document → Document AI → Sarvam 105B → explanation
+```
+
+## Run it
+```bash
+python -m pip install -r requirements.txt
+cp .env.example .env    # add your Sarvam API key
+python app.py
+```
+Open http://127.0.0.1:5000
+
+**Built with:** Python, Flask, HTML, CSS, JavaScript
+
+## Privacy and limits
+- Voice, text and uploaded documents are sent to Sarvam for processing. Use sample documents only.
+- Scheme data is simplified and not all of it is verified.
+- ClaimRight is an independent project, not a government website.
+
+## What's next
+More languages, verified scheme data and a public live demo.
