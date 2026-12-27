@@ -14,7 +14,7 @@
   <a class="brand" href="/" aria-label="ClaimRight home"><span class="brand-mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 3c5 5 5 9 0 12-5-3-5-7 0-12z" fill="#b4531a"/><path d="M4 17h24c-1 7-6 9-12 9S5 24 4 17z" fill="#13264b"/><path d="M10 29h12" stroke="#2f6b4f" stroke-width="3" stroke-linecap="round"/></svg></span><span>Claim<span>Right</span><small>SCHEME DISCOVERY</small></span></a>
   <button type="button" id="menu" class="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
   <nav aria-label="Main navigation">
-    {% for url, en, ta in [('/','Home','முகப்பு'),('/schemes','Schemes','திட்டங்கள்'),('/eligibility','Eligibility','தகுதி'),('/about','About','எங்களைப் பற்றி'),('/transparency','Transparency','வெளிப்படைத்தன்மை')] %}
+    {% for url, en, ta in [('/','Home','முகப்பு'),('/schemes','Schemes','திட்டங்கள்'),('/eligibility','Eligibility','தகுதி'),('/documents','Document AI','ஆவண AI'),('/ask-ai','Ask AI','AI உதவி'),('/about','About','எங்களைப் பற்றி'),('/transparency','Transparency','வெளிப்படைத்தன்மை')] %}
     <a href="{{ url }}" data-ta="{{ ta }}" {% if request.path == url %}aria-current="page"{% endif %}>{{ en }}</a>
     {% endfor %}
     <button type="button" id="lang" class="language-toggle" aria-label="Switch language">EN / TA</button>

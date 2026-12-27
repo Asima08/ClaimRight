@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Ask ClaimRight AI{% endblock %}
+{% block body %}
+<main style="max-width:900px;margin:48px auto;padding:0 20px">
+  <p class="eyebrow">MULTILINGUAL SCHEME ASSISTANT</p><h1>Ask ClaimRight AI</h1>
+  <p>Ask about schemes in English or an Indian language. Answers are grounded in the scheme records currently included in ClaimRight.</p>
+  <form id="ask-form" style="margin-top:24px">
+    <textarea id="question" rows="4" maxlength="1500" required placeholder="Example: What documents are needed for this scholarship?" style="width:100%;padding:14px"></textarea>
+    <button type="submit" class="btn btn-primary" style="margin-top:12px">Ask</button>
+  </form>
+  <p id="ask-status" role="status"></p><section id="answer" hidden style="white-space:pre-wrap;padding:20px;border:1px solid #ddd;border-radius:16px"></section>
+  <p style="font-size:.9rem">AI answers are informational, not official eligibility decisions. Verify current requirements with the linked government authority.</p>
+</main>
+<script>
+document.getElementById("ask-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status=document.getElementById("ask-status"), box=document.getElementById("answer");
+  box.hidden=true; status.textContent="Thinking…";
+  try {
+    const r=await fetch("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:document.getElementById("question").value})});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||"Request failed");
+    box.textContent=d.answer; box.hidden=false; status.textContent="";
+  } catch(e) { status.textContent=e.message; }
+});
+</script>
+{% endblock %}
