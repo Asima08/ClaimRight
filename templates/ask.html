@@ -7,6 +7,7 @@
   <form id="ask-form" style="margin-top:24px">
     <textarea id="question" rows="4" maxlength="1500" required placeholder="Example: What documents are needed for this scholarship?" style="width:100%;padding:14px"></textarea>
     <button type="submit" class="btn btn-primary" style="margin-top:12px">Ask</button>
+    <button type="button" id="mic-ask" class="btn line" style="margin-top:12px">🎤 Speak your question</button>
   </form>
   <p id="ask-status" role="status"></p><section id="answer" hidden style="white-space:pre-wrap;padding:20px;border:1px solid #ddd;border-radius:16px"></section>
   <p style="font-size:.9rem">AI answers are informational, not official eligibility decisions. Verify current requirements with the linked government authority.</p>
@@ -22,5 +23,38 @@ document.getElementById("ask-form").addEventListener("submit", async (event) => 
     box.textContent=d.answer; box.hidden=false; status.textContent="";
   } catch(e) { status.textContent=e.message; }
 });
+
+(() => {
+  const mic = document.getElementById("mic-ask"), status = document.getElementById("ask-status");
+  const label = mic.textContent;
+  let rec;
+  mic.onclick = async () => {
+    if (rec && rec.state === "recording") return rec.stop();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      const chunks = [];
+      rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => chunks.push(e.data);
+      rec.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        mic.textContent = label;
+        status.textContent = "Writing your question…";
+        const data = new FormData();
+        data.append("audio", new Blob(chunks, {type: "audio/webm"}), "q.webm");
+        try {
+          const r = await fetch("/dictate", {method: "POST", body: data});
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || "Dictation failed");
+          document.getElementById("question").value = d.text;
+          status.textContent = "Check your question, then click Ask.";
+        } catch (e) { status.textContent = e.message; }
+      };
+      rec.start();
+      mic.textContent = "■ Stop";
+      const current = rec;
+      setTimeout(() => current.state === "recording" && current.stop(), 28000);
+    } catch (e) { status.textContent = "Microphone is blocked. Allow it or type your question."; }
+  };
+})();
 </script>
 {% endblock %}
