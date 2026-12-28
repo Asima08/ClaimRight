@@ -11,24 +11,26 @@ A Class 11 student wants to know what help is available. She asks in Tamil, answ
 ## What you can do
 - **Browse 78 schemes** from the central and Tamil Nadu governments
 - **Check eligibility** by form, voice or text
-- **Ask ClaimRight AI** questions about the listed schemes
+- **Ask ClaimRight AI** by typing or speaking your question
 - **Understand a document:** upload a scheme PDF or image and get a plain explanation
 - **Read and listen in Tamil**
 
 ## Powered by Sarvam AI
 | Product | Role in ClaimRight |
 |---|---|
-| Saaras | Turns speech into text |
+| Saaras | Understands spoken answers in the eligibility checker |
 | Sarvam 105B | Understands answers, answers questions, explains documents |
 | Bulbul | Speaks in Tamil |
 | Sarvam Translate | Translates pages into Tamil |
 | Document AI | Reads uploaded documents |
+| Dictate | Turns a spoken question into clean text on Ask AI |
 
 ## Honest by design
 **The eligibility checker uses fixed rules, not AI guesses.** Sarvam AI understands the person; the rules decide the possible matches. AI answers and explanations can be wrong, so always confirm with the official authority.
 
 ## How it works
 ```
+Question → Dictate → Sarvam 105B → answer
 Voice → Saaras → Sarvam 105B → fixed rules → matches → Bulbul
 Document → Document AI → Sarvam 105B → explanation
 ```
