@@ -1,9 +1,10 @@
+import io
 import json
 import os
-from concurrent.futures import ThreadPoolExecutor
-import io
 import time
+import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from dotenv import load_dotenv
@@ -16,8 +17,9 @@ from schemes import SCHEMES
 
 load_dotenv(override=True)
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 API = "https://api.sarvam.ai"
+
 
 def sarvam_client():
     key = os.getenv("SARVAM_API_KEY", "").strip()
@@ -33,6 +35,13 @@ def sarvam(path, **kwargs):
         print(r.status_code, r.text)
     r.raise_for_status()
     return r.json()
+
+
+def chat(system, user, max_tokens):
+    result = sarvam("/v1/chat/completions", json={
+        "model": "sarvam-105b", "temperature": 0, "reasoning_effort": None, "max_tokens": max_tokens,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
+    return result["choices"][0]["message"].get("content") or ""
 
 
 def translate(text):
@@ -143,11 +152,7 @@ def speak(text):
 
 def extract(said, asked):
     question = talk.QUESTIONS.get(asked, "none")
-    out = sarvam("/v2/chat/completions", json={
-        "model": "sarvam-105b", "temperature": 0, "reasoning_effort": None, "max_tokens": 200,
-        "messages": [{"role": "system", "content": talk.PROMPT},
-                     {"role": "user", "content": f"Question just asked: {question}\nSpeaker said: {said}"}]})
-    return talk.parse(out["choices"][0]["message"]["content"])
+    return talk.parse(chat(talk.PROMPT, f"Question just asked: {question}\nSpeaker said: {said}", 200))
 
 
 def saved_profile(raw):
@@ -195,19 +200,21 @@ def documents_page():
 
 @app.post("/document-analyze")
 def document_analyze():
-    """Real Sarvam Document AI Parse API + Sarvam 105B scheme-guideline analysis."""
+    """Sarvam Document AI Parse, then Sarvam 105B explains the text."""
     f = request.files.get("document")
     if not f or not f.filename:
         return jsonify(error="Choose a PDF, image or DOCX file."), 400
-    allowed = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".docx"}
+    mimes = {
+        ".pdf": "application/pdf", ".png": "image/png",
+        ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+        ".tif": "image/tiff", ".tiff": "image/tiff",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
     ext = os.path.splitext(f.filename.lower())[1]
-    if ext not in allowed:
+    if ext not in mimes:
         return jsonify(error="Supported formats: PDF, PNG, JPG, TIFF and DOCX."), 400
     raw = f.read()
     if not raw:
         return jsonify(error="The uploaded file is empty."), 400
-    if len(raw) > 8 * 1024 * 1024:
-        return jsonify(error="For this demo, keep the file under 8 MB."), 413
 
     lang = request.form.get("language", "en-IN")
     if lang not in {"en-IN", "ta-IN", "hi-IN", "te-IN", "ml-IN", "kn-IN",
@@ -216,90 +223,72 @@ def document_analyze():
 
     try:
         client = sarvam_client()
-        mime = {
-            ".pdf": "application/pdf", ".png": "image/png",
-            ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-            ".tif": "image/tiff", ".tiff": "image/tiff",
-            ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        }[ext]
         job = client.doc_ai.parse(
-            file=[(os.path.basename(f.filename), io.BytesIO(raw), mime)],
-            language=lang,
-            output_format="md",
-            content_type="printed"
-        )
+            file=[(os.path.basename(f.filename), io.BytesIO(raw), mimes[ext])],
+            language=lang, output_format="md", content_type="printed")
 
-        terminal = {"completed", "partially_completed", "failed", "rejected"}
         status = None
         for _ in range(36):  # maximum 3 minutes
             status = client.doc_ai.get_status(job_id=job.job_id)
-            if status.status in terminal:
+            if status.status in {"completed", "partially_completed", "failed", "rejected"}:
                 break
             time.sleep(5)
 
         if status is None or status.status not in {"completed", "partially_completed"}:
-            return jsonify(error=f"Document AI job did not complete (status: {getattr(status, 'status', 'timeout')}).",
-                           job_id=job.job_id), 502
+            return jsonify(error="Document AI job did not complete. Please try again."), 502
 
         download = client.doc_ai.get_download_url(job_id=job.job_id)
-        import urllib.request
         with urllib.request.urlopen(download.url, timeout=30) as response:
             archive_bytes = response.read()
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
             md_files = [n for n in archive.namelist() if n.lower().endswith(".md")]
             if not md_files:
-                return jsonify(error="Document AI completed but returned no Markdown file.",
-                               job_id=job.job_id), 502
+                return jsonify(error="Document AI returned no text."), 502
             extracted = "\n\n".join(archive.read(n).decode("utf-8", errors="replace") for n in md_files)
 
-        # Ground the explanation in the actual OCR output; do not invent missing conditions.
-        summary = client.chat.completions_v2(
-            model="sarvam-105b",
-            temperature=0,
-            max_tokens=1200,
-            messages=[
-                {"role": "system", "content":
-                 "You are ClaimRight's government-scheme document explainer. Only use facts present in the supplied document. "
-                 "Do not infer eligibility, benefits, deadlines, fees or official links. If absent, say 'Not stated in the document'. "
-                 "Clearly tell users this is an explanation, not an official eligibility decision. Use these headings: "
-                 "Scheme name; Purpose and benefits; Eligibility conditions; Required documents; Application steps; "
-                 "Dates and deadlines; Contact or official links; Details not stated."},
-                {"role": "user", "content": extracted[:30000]}
-            ]
-        )
-        explanation = summary.choices[0].message.content
+        explanation = chat(
+            "You are ClaimRight's government-scheme document explainer. Only use facts in the supplied document. "
+            "Do not infer eligibility, benefits, deadlines, fees or links. If absent, say 'Not stated in the document'. "
+            "Say this is an explanation, not an official eligibility decision. Use these headings: "
+            "Scheme name; Purpose and benefits; Eligibility conditions; Required documents; Application steps; "
+            "Dates and deadlines; Contact or official links; Details not stated.",
+            extracted[:30000], 1200)
+        if not explanation:
+            return jsonify(error="No explanation came back. Please try again."), 502
         return jsonify(job_id=job.job_id, status=status.status,
                        extracted_text=extracted[:40000], analysis=explanation)
-    except Exception as exc:
+    except Exception:
         app.logger.exception("Sarvam Document AI failed")
-        return jsonify(error="Document analysis failed. Check your API key, Sarvam access/credits and server logs.",
-                       detail=str(exc)[:500]), 502
+        return jsonify(error="Document analysis failed. Check your API key, credits and server logs."), 502
+
+
 @app.post("/ask")
 def ask_claimright():
     body = request.get_json(silent=True) or {}
     question = str(body.get("question", "")).strip()[:1500]
     if not question:
         return jsonify(error="Type a question first."), 400
-
     records = "\n".join(f"{x['name']}: {x['about']} Link: {x['link']}" for x in SCHEMES)
-    try:
-        result = sarvam("/v1/chat/completions", json={
-            "model": "sarvam-105b", "temperature": 0.1, "max_tokens": 900, "reasoning_effort": None,
-            "messages": [
-                {"role": "system", "content":
-                 "You are Ask ClaimRight AI. Reply briefly in the user's language. Use only these schemes. "
-                 "Never invent rules, amounts, dates or links. To check eligibility, send users to the "
-                 "Eligibility page of this site. Schemes:\n" + records},
-                {"role": "user", "content": question}]})
-        answer = result["choices"][0]["message"].get("content")
-        if not answer:
-            print("Empty answer:", result)
-            return jsonify(error="No answer came back. Please try again."), 502
-        return jsonify(answer=answer)
-    except (requests.RequestException, KeyError, IndexError):
-        app.logger.exception("Ask ClaimRight AI failed")
-        return jsonify(error="Ask ClaimRight AI is temporarily unavailable. Check your API key and credits."), 502
+    answer = chat(
+        "You are Ask ClaimRight AI. Reply briefly in the user's language. Use only these schemes. "
+        "Never invent rules, amounts, dates or links. To check eligibility, send users to the "
+        "Eligibility page of this site. Schemes:\n" + records, question, 900)
+    if not answer:
+        return jsonify(error="No answer came back. Please try again."), 502
+    return jsonify(answer=answer)
 
 
-if __name__ == '__main__':
+@app.post("/dictate")
+def dictate():
+    f = request.files.get("audio")
+    if not f:
+        return jsonify(error="No audio received."), 400
+    out = sarvam("/v2/dictate",
+                 files={"file": ("q.webm", f.stream, "audio/webm")},
+                 data={"model": "dictate-v1-2026-11-11", "mode": "transcribe",
+                       "style": '{"preset": "clean"}'})
+    return jsonify(text=out.get("text", ""))
+
+
+if __name__ == "__main__":
     app.run()
