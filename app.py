@@ -284,7 +284,7 @@ def dictate():
     if not f:
         return jsonify(error="No audio received."), 400
     out = sarvam("/v2/dictate",
-                 files={"file": ("q.webm", f.stream, "audio/webm")},
+                 files={"file": ("q.wav", f.stream, "audio/wav")},
                  data={"model": "dictate-v1-2026-11-11", "mode": "transcribe",
                        "style": '{"preset": "clean"}'})
     return jsonify(text=out.get("text", ""))
