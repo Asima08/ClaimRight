@@ -1,6 +1,8 @@
 import io
 import json
 import os
+import sqlite3
+import secrets
 import time
 import urllib.request
 import zipfile
@@ -8,8 +10,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from dotenv import load_dotenv
-from flask import Flask, abort, jsonify, render_template, request
+from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sarvamai import SarvamAI
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import pages
 import talk
@@ -17,9 +20,131 @@ from schemes import SCHEMES
 
 load_dotenv(override=True)
 app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 API = "https://api.sarvam.ai"
 
+
+
+
+DATABASE = os.path.join(os.path.dirname(__file__), "claimright_users.db")
+
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DATABASE)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
+    return g.db
+
+@app.teardown_appcontext
+def close_db(_error=None):
+    conn = g.pop("db", None)
+    if conn is not None:
+        conn.close()
+
+def init_db():
+    with sqlite3.connect(DATABASE) as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        conn.execute("CREATE TABLE IF NOT EXISTS saved_schemes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, scheme_id TEXT NOT NULL, saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, scheme_id))")
+
+@app.context_processor
+def inject_user():
+    user = None
+    if session.get("user_id"):
+        user = db().execute("SELECT id, name, email FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+    saved_ids = set()
+    if user:
+        saved_ids = {row[0] for row in db().execute("SELECT scheme_id FROM saved_schemes WHERE user_id = ?", (user["id"],)).fetchall()}
+    return {"current_user": user, "saved_ids": saved_ids}
+
+def safe_next(value):
+    return value if value and value.startswith("/") and not value.startswith("//") else url_for("my_schemes")
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if session.get("user_id"):
+        return redirect(url_for("my_schemes"))
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()[:100]
+        email = request.form.get("email", "").strip().lower()[:254]
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        if not name or "@" not in email or len(password) < 8:
+            flash("Enter a name, valid email and password with at least 8 characters.", "error")
+        elif password != confirm:
+            flash("Passwords do not match.", "error")
+        else:
+            try:
+                cur = db().execute("INSERT INTO users(name,email,password_hash) VALUES(?,?,?)", (name, email, generate_password_hash(password)))
+                db().commit()
+                session.clear(); session["user_id"] = cur.lastrowid
+                flash("Your account is ready. You can now save schemes.", "success")
+                return redirect(url_for("my_schemes"))
+            except sqlite3.IntegrityError:
+                flash("An account with this email already exists. Please log in.", "error")
+    return page("auth.html", mode="register")
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("user_id"):
+        return redirect(url_for("my_schemes"))
+    target = safe_next(request.args.get("next") or request.form.get("next"))
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        user = db().execute("SELECT id,password_hash FROM users WHERE email = ?", (email,)).fetchone()
+        if not user or not check_password_hash(user["password_hash"], password):
+            flash("Email or password is incorrect.", "error")
+        else:
+            session.clear(); session["user_id"] = user["id"]
+            return redirect(target)
+    return page("auth.html", mode="login", next_url=target)
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    flash("You have been logged out.", "success")
+    return redirect(url_for("home"))
+
+@app.post("/save-scheme/<sid>")
+def save_scheme(sid):
+    scheme = find(sid)
+    if not scheme:
+        abort(404)
+    if not session.get("user_id"):
+        return redirect(url_for("login", next=url_for("detail", sid=sid)))
+    db().execute("INSERT OR IGNORE INTO saved_schemes(user_id,scheme_id) VALUES(?,?)", (session["user_id"], sid))
+    db().commit()
+    flash("Scheme saved to My Schemes.", "success")
+    return redirect(request.referrer if request.referrer and request.referrer.startswith("/") else url_for("detail", sid=sid))
+
+@app.post("/unsave-scheme/<sid>")
+def unsave_scheme(sid):
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    db().execute("DELETE FROM saved_schemes WHERE user_id=? AND scheme_id=?", (session["user_id"], sid))
+    db().commit()
+    flash("Scheme removed from My Schemes.", "success")
+    return redirect(request.referrer if request.referrer and request.referrer.startswith("/") else url_for("my_schemes"))
+
+@app.get("/my-schemes")
+def my_schemes():
+    if not session.get("user_id"):
+        return redirect(url_for("login", next=url_for("my_schemes")))
+    rows = db().execute("SELECT scheme_id FROM saved_schemes WHERE user_id=? ORDER BY saved_at DESC", (session["user_id"],)).fetchall()
+    saved = [find(row["scheme_id"]) for row in rows]
+    return page("my_schemes.html", saved=[x for x in saved if x])
+
+def is_saved(sid):
+    if not session.get("user_id"):
+        return False
+    return db().execute("SELECT 1 FROM saved_schemes WHERE user_id=? AND scheme_id=?", (session["user_id"], sid)).fetchone() is not None
+
+
+init_db()
 
 def sarvam_client():
     key = os.getenv("SARVAM_API_KEY", "").strip()
@@ -109,7 +234,7 @@ def detail(sid):
     s = find(sid)
     if not s:
         abort(404)
-    return page("scheme.html", s=s)
+    return page("scheme.html", s=s, saved=is_saved(sid))
 
 
 @app.get("/eligibility")
@@ -291,4 +416,5 @@ def dictate():
 
 
 if __name__ == "__main__":
+    init_db()
     app.run()

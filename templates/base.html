@@ -17,9 +17,13 @@
     {% for url, en, ta in [('/','Home','முகப்பு'),('/schemes','Schemes','திட்டங்கள்'),('/eligibility','Eligibility','தகுதி'),('/documents','Document AI','ஆவண AI'),('/ask-ai','Ask AI','AI உதவி'),('/about','About','எங்களைப் பற்றி'),('/transparency','Transparency','வெளிப்படைத்தன்மை')] %}
     <a href="{{ url }}" data-ta="{{ ta }}" {% if request.path == url %}aria-current="page"{% endif %}>{{ en }}</a>
     {% endfor %}
+    {% if current_user %}
+    <a href="/my-schemes" class="account-link">My Schemes</a><span class="user-greeting">Hi, {{ current_user.name.split(' ')[0] }}</span><form method="post" action="/logout" class="nav-logout"><button type="submit" class="language-toggle">Logout</button></form>
+    {% else %}<a href="/login" class="account-link">Login</a><a href="/register" class="account-link account-join">Sign up</a>{% endif %}
     <button type="button" id="lang" class="language-toggle" aria-label="Switch language">EN / TA</button>
   </nav>
 </header>
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrap page-wrap">{% for category, message in messages %}<div class="flash-message {{ category }}" role="status">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
 {% block body %}{% endblock %}
 <footer class="site-footer">
   <div class="footer-inner">

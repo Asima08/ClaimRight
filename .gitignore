@@ -5,3 +5,8 @@ venv/
 *.pyc
 
 translations.json
+
+*.db
+.env
+translations.json
+__pycache__/
