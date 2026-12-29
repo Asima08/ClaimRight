@@ -7,6 +7,7 @@ import time
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 
 import requests
 from dotenv import load_dotenv
@@ -119,7 +120,7 @@ def save_scheme(sid):
     db().execute("INSERT OR IGNORE INTO saved_schemes(user_id,scheme_id) VALUES(?,?)", (session["user_id"], sid))
     db().commit()
     flash("Scheme saved to My Schemes.", "success")
-    return redirect(request.referrer if request.referrer and request.referrer.startswith("/") else url_for("detail", sid=sid))
+    return redirect(request.referrer if request.referrer and request.referrer.startswith(request.host_url) else url_for("detail", sid=sid))
 
 @app.post("/unsave-scheme/<sid>")
 def unsave_scheme(sid):
@@ -128,7 +129,7 @@ def unsave_scheme(sid):
     db().execute("DELETE FROM saved_schemes WHERE user_id=? AND scheme_id=?", (session["user_id"], sid))
     db().commit()
     flash("Scheme removed from My Schemes.", "success")
-    return redirect(request.referrer if request.referrer and request.referrer.startswith("/") else url_for("my_schemes"))
+    return redirect(request.referrer if request.referrer and request.referrer.startswith(request.host_url) else url_for("my_schemes"))
 
 @app.get("/my-schemes")
 def my_schemes():
@@ -169,13 +170,9 @@ def chat(system, user, max_tokens):
     return result["choices"][0]["message"].get("content") or ""
 
 
-def translate(text):
-    return sarvam("/translate", json={
-        "input": text, "source_language_code": "en-IN",
-        "target_language_code": "ta-IN", "model": "sarvam-translate:v1"})["translated_text"]
-
-
-CACHE_FILE = "translations.json"
+SUPPORTED_UI_LANGUAGES = {"en": "en-IN", "ta": "ta-IN", "hi": "hi-IN"}
+CACHE_FILE = os.path.join(os.path.dirname(__file__), "translations.json")
+CACHE_LOCK = Lock()
 try:
     with open(CACHE_FILE, encoding="utf-8") as fh:
         CACHE = json.load(fh)
@@ -183,26 +180,67 @@ except (OSError, ValueError):
     CACHE = {}
 
 
-def to_tamil(text):
-    if text not in CACHE:
+def normalize_ui_language(value):
+    return value if value in SUPPORTED_UI_LANGUAGES else "ta"
+
+
+def translate(text, target="ta", source="en"):
+    target_code = SUPPORTED_UI_LANGUAGES[normalize_ui_language(target)]
+    source_code = {"en": "en-IN", "ta": "ta-IN", "hi": "hi-IN"}.get(source, "en-IN")
+    return sarvam("/translate", json={
+        "input": text, "source_language_code": source_code,
+        "target_language_code": target_code, "model": "sarvam-translate:v1"})["translated_text"]
+
+
+def to_language(text, target, source="en"):
+    cache_key = f"{source}::{target}::{text}"
+    with CACHE_LOCK:
+        cached = CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    try:
+        translated = translate(text, target, source)
+    except (requests.RequestException, KeyError, RuntimeError):
+        return text
+    with CACHE_LOCK:
+        CACHE[cache_key] = translated
         try:
-            CACHE[text] = translate(text)
-        except (requests.RequestException, KeyError):
-            return text  # keep English, try again next time
-    return CACHE[text]
+            with open(CACHE_FILE, "w", encoding="utf-8") as fh:
+                json.dump(CACHE, fh, ensure_ascii=False)
+        except OSError:
+            app.logger.exception("Could not save translation cache")
+    return translated
+
+
+def translate_long_text(text, target, source="en"):
+    if target == "en" or not text:
+        return text
+    chunks = []
+    remaining = text
+    while remaining:
+        if len(remaining) <= 1800:
+            chunks.append(remaining)
+            break
+        cut = remaining.rfind("\n", 0, 1800)
+        if cut < 700:
+            cut = remaining.rfind(" ", 0, 1800)
+        if cut < 700:
+            cut = 1800
+        chunks.append(remaining[:cut])
+        remaining = remaining[cut:].lstrip()
+    return "\n".join(to_language(chunk, target, source) for chunk in chunks)
 
 
 @app.post("/translate-page")
 def translate_page():
     body = request.get_json(silent=True)
     texts = body.get("texts") if isinstance(body, dict) else None
+    target = normalize_ui_language(body.get("language") if isinstance(body, dict) else "ta")
     if not isinstance(texts, list) or len(texts) > 40 or not all(isinstance(t, str) and len(t) <= 600 for t in texts):
         return jsonify(error="Bad request"), 400
     with ThreadPoolExecutor(max_workers=3) as pool:
-        out = list(pool.map(to_tamil, texts))
-    with open(CACHE_FILE, "w", encoding="utf-8") as fh:
-        json.dump(dict(CACHE), fh, ensure_ascii=False)
-    return jsonify(texts=out)
+        out = list(pool.map(lambda value: to_language(value, target), texts))
+    return jsonify(texts=out, language=target)
 
 
 @app.errorhandler(requests.RequestException)
@@ -259,25 +297,35 @@ def check():
 
 
 @app.get("/tamil/<sid>")
+@app.get("/scheme-translation/<sid>")
 def tamil(sid):
-    s = find(sid)
-    if not s:
+    scheme = find(sid)
+    if not scheme:
         return jsonify(error="Not found"), 404
-    text = translate(s["about"])
+    language = normalize_ui_language(request.args.get("language", "ta"))
+    translated = to_language(scheme["about"], language)
     audio = None
     if request.args.get("speak"):
-        audio = speak(text)
-    return jsonify(text=text, audio=audio)
+        try:
+            audio = speak(translated, language)
+        except requests.RequestException:
+            audio = None
+    return jsonify(text=translated, audio=audio, language=language)
 
 
-def speak(text):
+def speak(text, language="ta"):
+    language_code = SUPPORTED_UI_LANGUAGES[normalize_ui_language(language)]
     return sarvam("/text-to-speech", json={
-        "text": text, "target_language_code": "ta-IN", "model": "bulbul:v4-flash"})["audios"][0]
+        "text": text, "language_code": language_code,
+        "model": "bulbul:v4-flash"})["audios"][0]
 
 
-def extract(said, asked):
+def extract(said, asked, language="ta"):
     question = talk.QUESTIONS.get(asked, "none")
-    return talk.parse(chat(talk.PROMPT, f"Question just asked: {question}\nSpeaker said: {said}", 200))
+    if language in {"hi", "en"} and question != "none":
+        question = to_language(question, language, "ta")
+    prompt = talk.PROMPT + "\nThe speaker may answer in Tamil, Hindi, English or a mixture."
+    return talk.parse(chat(prompt, f"Question just asked: {question}\nSpeaker said: {said}", 200))
 
 
 def saved_profile(raw):
@@ -287,15 +335,17 @@ def saved_profile(raw):
         return {}
 
 
-def respond(said, asked, profile):
+def respond(said, asked, profile, language="ta"):
     if said:
-        profile.update(extract(said, asked))
+        profile.update(extract(said, asked, language))
     asked = talk.next_question(profile)
     ids, reply = (None, talk.QUESTIONS[asked]) if asked else talk.answer(profile)
+    if language in {"hi", "en"}:
+        reply = to_language(reply, language, "ta")
     try:
-        audio = speak(reply)
+        audio = speak(reply, language)
     except requests.RequestException:
-        audio = None  # the text reply still works
+        audio = None
     return jsonify(heard=said, profile=profile, asked=asked, reply=reply, ids=ids, audio=audio)
 
 
@@ -305,12 +355,14 @@ def converse():
     typed = request.form.get("text", "").strip()[:500]
     if not f and not typed:
         return jsonify(error="Record or type your answer."), 400
+    language = request.form.get("language", "ta")
+    language = language if language in {"en", "ta", "hi"} else "ta"
     if f:
         name = "q.mp4" if "mp4" in f.mimetype else "q.webm"
         typed = sarvam("/speech-to-text", files={"file": (name, f.stream, f.mimetype.split(";")[0])},
                        data={"model": "saaras:v4", "mode": "transcribe",
-                             "language_code": "ta-IN"})["transcript"].strip()
-    return respond(typed, request.form.get("asked"), saved_profile(request.form.get("profile")))
+                             "language_code": SUPPORTED_UI_LANGUAGES[language]})["transcript"].strip()
+    return respond(typed, request.form.get("asked"), saved_profile(request.form.get("profile")), language)
 
 
 @app.get("/ask-ai")
@@ -380,8 +432,13 @@ def document_analyze():
             extracted[:30000], 1200)
         if not explanation:
             return jsonify(error="No explanation came back. Please try again."), 502
+        output_language = request.form.get("output_language", "en")
+        if output_language not in {"en", "ta", "hi"}:
+            output_language = "en"
+        explanation = translate_long_text(explanation, output_language)
         return jsonify(job_id=job.job_id, status=status.status,
-                       extracted_text=extracted[:40000], analysis=explanation)
+                       extracted_text=extracted[:40000], analysis=explanation,
+                       output_language=output_language)
     except Exception:
         app.logger.exception("Sarvam Document AI failed")
         return jsonify(error="Document analysis failed. Check your API key, credits and server logs."), 502
@@ -394,8 +451,10 @@ def ask_claimright():
     if not question:
         return jsonify(error="Type a question first."), 400
     records = "\n".join(f"{x['name']}: {x['about']} Link: {x['link']}" for x in SCHEMES)
+    language = body.get("language", "en")
+    language_name = {"en": "English", "ta": "Tamil", "hi": "Hindi"}.get(language, "English")
     answer = chat(
-        "You are Ask ClaimRight AI. Reply briefly in the user's language. Use only these schemes. "
+        f"You are Ask ClaimRight AI. Reply briefly in {language_name}. Use only these schemes. "
         "Never invent rules, amounts, dates or links. To check eligibility, send users to the "
         "Eligibility page of this site. Schemes:\n" + records, question, 900)
     if not answer:
@@ -408,11 +467,13 @@ def dictate():
     f = request.files.get("audio")
     if not f:
         return jsonify(error="No audio received."), 400
-    out = sarvam("/v2/dictate",
+    language = request.form.get("language", "ta")
+    language_code = SUPPORTED_UI_LANGUAGES.get(language, "ta-IN")
+    out = sarvam("/speech-to-text",
                  files={"file": ("q.wav", f.stream, "audio/wav")},
-                 data={"model": "dictate-v1-2026-11-11", "mode": "transcribe",
-                       "style": '{"preset": "clean"}'})
-    return jsonify(text=out.get("text", ""))
+                 data={"model": "saaras:v4", "mode": "transcribe",
+                       "language_code": language_code})
+    return jsonify(text=out.get("transcript", ""))
 
 
 if __name__ == "__main__":

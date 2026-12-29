@@ -13,17 +13,20 @@ A Class 11 student wants to know what help is available. She asks in Tamil, answ
 - **Check eligibility** by form, voice or text
 - **Ask ClaimRight AI** by typing or speaking your question
 - **Understand a document:** upload a scheme PDF or image and get a plain explanation
-- **Read and listen in Tamil**
+- **Switch the interface between English, Tamil and Hindi**
+- **Read and listen to scheme summaries in Tamil or Hindi**
+- **Use Tamil, Hindi or English for the eligibility voice assistant**
+- **Choose English, Tamil or Hindi for document explanations**
 
 ## Powered by Sarvam AI
 | Product | Role in ClaimRight |
 |---|---|
 | Saaras | Understands spoken answers in the eligibility checker |
 | Sarvam 105B | Understands answers, answers questions, explains documents |
-| Bulbul | Speaks in Tamil |
-| Sarvam Translate | Translates pages into Tamil |
+| Bulbul | Speaks in Tamil, Hindi and English |
+| Sarvam Translate | Translates pages into Tamil and Hindi |
 | Document AI | Reads uploaded documents |
-| Dictate | Turns a spoken question into clean text on Ask AI |
+
 
 ## Honest by design
 **The eligibility checker uses fixed rules, not AI guesses.** Sarvam AI understands the person; the rules decide the possible matches. AI answers and explanations can be wrong, so always confirm with the official authority.
@@ -51,4 +54,4 @@ Open http://127.0.0.1:5000
 - ClaimRight is an independent project, not a government website.
 
 ## What's next
-More languages, verified scheme data and a public live demo.
+Verify scheme details against official sources and deploy a public live demo.

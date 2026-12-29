@@ -11,9 +11,10 @@ async function api(url, options) {
 
 $('#menu').onclick = () => $('#menu').setAttribute('aria-expanded', $('header').classList.toggle('open'));
 
-let ta = localStorage.getItem('lang') === 'ta';
-const originals = new Map(), ready = new Map(), pending = new Set();
-const skip = '[data-ta], #lang, #ta, #log, .brand, script, style';
+let uiLang = localStorage.getItem('lang') || 'en';
+if (!['en', 'ta', 'hi'].includes(uiLang)) uiLang = 'en';
+const originals = new Map(), ready = new Map(), pending = new Map();
+const skip = '#lang, #ta, #log, .brand, script, style';
 let timer;
 
 function textNodes() {
@@ -37,22 +38,29 @@ function apply() {
     const saved = originals.get(node)?.[slot];
     const english = saved && now === saved.shown ? saved.english : now;
     const key = english.trim();
-    if (!ta) { if (english !== now) set(english); return; }
+    if (uiLang === 'en') { if (english !== now) set(english); return; }
     if (!/[A-Za-z]{2}/.test(key)) return;
-    if (!ready.has(key)) { if (key.length <= 600) pending.add(key); return; }
-    const shown = english.replace(key, () => ready.get(key));
+    const cacheKey = `${uiLang}::${key}`;
+    if (!ready.has(cacheKey)) {
+      if (key.length <= 600) pending.set(cacheKey, {text: key, language: uiLang});
+      return;
+    }
+    const shown = english.replace(key, () => ready.get(cacheKey));
     originals.set(node, {...originals.get(node), [slot]: {english, shown}});
     if (now !== shown) set(shown);
   });
-  if (pending.size) { clearTimeout(timer); timer = setTimeout(fetchTamil, 100); }
+  if (pending.size) { clearTimeout(timer); timer = setTimeout(fetchTranslations, 100); }
 }
 
-async function fetchTamil() {
-  const texts = [...pending].slice(0, 40);
-  texts.forEach(t => pending.delete(t));
+async function fetchTranslations() {
+  const batch = [...pending.entries()].slice(0, 40);
+  batch.forEach(([key]) => pending.delete(key));
+  const language = batch[0]?.[1].language;
+  if (!language) return;
+  const texts = batch.filter(([, item]) => item.language === language).map(([, item]) => item.text);
   try {
-    const d = await api('/translate-page', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({texts})});
-    texts.forEach((t, i) => ready.set(t, d.texts[i]));
+    const d = await api('/translate-page', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({texts, language})});
+    texts.forEach((t, i) => ready.set(`${language}::${t}`, d.texts[i]));
   } catch (e) { return; }
   apply();
 }
@@ -60,21 +68,25 @@ async function fetchTamil() {
 function language() {
   $$('[data-ta]').forEach(e => {
     e.dataset.en = e.dataset.en || e.textContent;
-    e.textContent = ta ? e.dataset.ta : e.dataset.en;
+    e.textContent = uiLang === 'ta' ? e.dataset.ta : e.dataset.en;
   });
-  $('#lang').textContent = ta ? 'English' : 'தமிழ்';
-  document.documentElement.lang = ta ? 'ta' : 'en';
+  document.documentElement.lang = uiLang;
   apply();
 }
-$('#lang').onclick = () => { ta = !ta; localStorage.setItem('lang', ta ? 'ta' : 'en'); language(); };
+$('#lang').value = uiLang;
+$('#lang').onchange = () => {
+  uiLang = $('#lang').value;
+  localStorage.setItem('lang', uiLang);
+  language();
+};
 language();
-new MutationObserver(() => ta && apply()).observe(document.body, {childList: true, subtree: true, characterData: true});
+new MutationObserver(() => uiLang !== 'en' && apply()).observe(document.body, {childList: true, subtree: true, characterData: true});
 
 $$('[data-tamil]').forEach(b => b.onclick = async () => {
   b.disabled = true;
   $('#ta').textContent = '…';
   try {
-    const d = await api(`/tamil/${b.dataset.tamil}${b.dataset.speak ? '?speak=1' : ''}`);
+    const d = await api(`/scheme-translation/${b.dataset.tamil}?language=${uiLang === 'hi' ? 'hi' : 'ta'}${b.dataset.speak ? '&speak=1' : ''}`);
     $('#ta').textContent = d.text;
     if (d.audio) new Audio('data:audio/wav;base64,' + d.audio).play();
   } catch (e) { $('#ta').textContent = e.message; }
@@ -173,8 +185,9 @@ if ($('#me')) {
     const before = {known: {...known}, asked};
     data.append('profile', JSON.stringify(known));
     data.append('asked', asked);
+    data.append('language', uiLang);
     busy(true);
-    say('Thinking… / ஒரு நிமிடம்…');
+    say('Thinking…');
     try {
       const d = await api('/talk', {method: 'POST', body: data});
       known = d.profile;
@@ -222,13 +235,13 @@ if ($('#me')) {
       rec.onstop = () => {
         stream.getTracks().forEach(t => t.stop());
         $('#mic').classList.remove('on');
-        $('#mic').textContent = '🎤 தமிழில் பேசுங்கள்';
+        $('#mic').textContent = '🎤 Start speaking';
         send(new Blob(chunks, {type: rec.mimeType}));
       };
       rec.start();
       $('#mic').classList.add('on');
       $('#mic').textContent = '■ Stop listening';
-      say('Listening… கேட்கிறேன்…');
+      say('Listening…');
       const current = rec;
       setTimeout(() => current.state === 'recording' && current.stop(), 28000);
     } catch (e) { say('Microphone is blocked. Allow it, or type your answer.'); }

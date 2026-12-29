@@ -18,7 +18,7 @@ document.getElementById("ask-form").addEventListener("submit", async (event) => 
   const status=document.getElementById("ask-status"), box=document.getElementById("answer");
   box.hidden=true; status.textContent="Thinking…";
   try {
-    const r=await fetch("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:document.getElementById("question").value})});
+    const r=await fetch("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:document.getElementById("question").value, language:localStorage.getItem("lang")||"en"})});
     const d=await r.json(); if(!r.ok) throw new Error(d.error||"Request failed");
     box.textContent=d.answer; box.hidden=false; status.textContent="";
   } catch(e) { status.textContent=e.message; }
@@ -53,6 +53,7 @@ document.getElementById("ask-form").addEventListener("submit", async (event) => 
         samples.forEach((v, i) => wav.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
         ctx.close();
         data.append("audio", new Blob([wav], {type: "audio/wav"}), "q.wav");
+        data.append("language", localStorage.getItem("lang") || "en");
         try {
           const r = await fetch("/dictate", {method: "POST", body: data});
           const d = await r.json();

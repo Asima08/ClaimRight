@@ -20,7 +20,7 @@
     {% if current_user %}
     <a href="/my-schemes" class="account-link">My Schemes</a><span class="user-greeting">Hi, {{ current_user.name.split(' ')[0] }}</span><form method="post" action="/logout" class="nav-logout"><button type="submit" class="language-toggle">Logout</button></form>
     {% else %}<a href="/login" class="account-link">Login</a><a href="/register" class="account-link account-join">Sign up</a>{% endif %}
-    <button type="button" id="lang" class="language-toggle" aria-label="Switch language">EN / TA</button>
+    <label class="language-picker" for="lang"><span class="visually-hidden">Language</span><select id="lang" class="language-toggle" aria-label="Choose language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></label>
   </nav>
 </header>
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrap page-wrap">{% for category, message in messages %}<div class="flash-message {{ category }}" role="status">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
