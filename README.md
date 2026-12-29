@@ -6,7 +6,7 @@ Many families miss government schemes, not because they don't qualify, but becau
 > Built for the Sarvam Year-End Hackathon 2026 (Open Initiative)
 
 ## A story
-A Class 11 student wants to know what help is available. She asks in Tamil, answers a few short questions, sees possible matches with the reasons and documents needed, and visits the listed website to confirm.
+A Class 11 student wants to know what help is available. She asks in Tamil,Hindi, answers a few short questions, sees possible matches with the reasons and documents needed, and visits the listed website to confirm.
 
 ## What you can do
 - **Browse 78 schemes** from the central and Tamil Nadu governments
